@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>建筑学长助手设置</title>
+<style>
+  body { width: 300px; margin: 0; padding: 20px; box-sizing: border-box; font: 14px/1.6 system-ui, sans-serif; color: #243139; background: #fff; }
+  h1 { margin: 0 0 16px; font-size: 17px; }
+  label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; cursor: pointer; }
+  label + label { border-top: 1px solid #edf0f1; }
+  input { width: 18px; height: 18px; accent-color: #246b52; cursor: pointer; }
+  p { margin: 12px 0 0; color: #66737b; font-size: 12px; }
+  #status { min-height: 19px; color: #246b52; }
+</style>
+<h1>建筑学长助手</h1>
+<label for="closeAds">自动关闭广告弹窗<input type="checkbox" id="closeAds" disabled></label>
+<label for="auto2k">自动切换 2K<input type="checkbox" id="auto2k" disabled></label>
+<p>2K 仅在 AI 对话操作页生效，不作用于智能体首页。开关自动保存并即时生效。</p>
+<p>活动横幅出现时自动关闭。普通弹窗仅在进入页面后的短时间内处理。</p>
+<p>MCP 可配置渲染草稿、上传参考图、提交创作、查询任务和下载原图。</p>
+<p id="status" role="status" aria-live="polite"></p>
+<script src="popup.js"></script>
+</html>

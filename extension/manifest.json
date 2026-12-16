@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "建筑学长助手 · 默认2K",
+  "version": "1.3.2",
+  "description": "建筑学长渲染工作流 MCP、自动关闭活动弹窗与默认 2K。",
+  "permissions": [
+    "storage",
+    "nativeMessaging"
+  ],
+  "action": {
+    "default_title": "建筑学长助手设置",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://jzxz.com/*",
+        "https://*.jzxz.com/*",
+        "https://jianzhuxuezhang.com/*",
+        "https://*.jianzhuxuezhang.com/*"
+      ],
+      "js": [
+        "content.js",
+        "render.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "bridge.js"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuD/hBWztSOvwUahDpkE7Tpx8jgqNxYcF2BQC5QCXYgT33tcca/6yp8+YbIxWaYr23XlxKPTzTm/UgoKGppQ3ss3kupcJ28aT0q1ITKO8yJJYvCAz16OMILOByBYlxZPvgxyqdr93Ojon7zWN8keryMB6oBoMJqgkhqJE0nOv6McFG41pNirBwAZHnHfJpZ9DwPOyQStdx5XgLhAhj0DKg2aWQRuPt/B+zf6CYuQAFleBwemkNDPFCkbnpgE9E7QegGCchdYR61MlcWAqNKiEyvGozxP4o9X+jHlWS3mJK31/DMNkRcF3Nhitg1tVcNH57SYXtaIVmUPI43O7Su96qwIDAQAB"
+}

@@ -1,0 +1,6 @@
+{
+  "name": "jzxz-assistant",
+  "private": true,
+  "scripts": {"test": "node tests/content.test.cjs && node tests/render.test.cjs && python3 tests/render_mcp_test.py && python3 tests/install_test.py"},
+  "devDependencies": {"linkedom": "0.18.12"}
+}
