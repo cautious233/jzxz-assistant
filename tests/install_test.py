@@ -11,6 +11,7 @@ import install
 
 
 class Install(unittest.TestCase):
+    @unittest.skipIf(install.WINDOWS, 'Windows installer tested in an isolated Edge profile')
     def test_install_twice_and_start(self):
         with tempfile.TemporaryDirectory(prefix='安装 测试 ') as tmp:
             dest = Path(tmp) / 'JZXZ Assistant'

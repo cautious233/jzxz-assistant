@@ -8,13 +8,14 @@ import sys
 from pathlib import Path
 
 # 使用同一固定位置，避免 Edge 与 MCP 客户端使用不同 TMPDIR。
-ROOT = Path('/tmp') / ('jzxz-bridge-' + str(os.getuid()))
+WINDOWS = os.name == 'nt'
+ROOT = (Path(os.environ['LOCALAPPDATA']) / 'JZXZ Assistant' / 'state' if WINDOWS
+        else Path('/tmp') / ('jzxz-bridge-' + str(os.getuid())))
 ADDRESS = str(ROOT / 'edge.sock')
 KEYS = ('closeAds', 'auto2k')
 
 
 import base64
-import fcntl
 import hashlib
 import stat
 import subprocess
@@ -24,7 +25,7 @@ from contextlib import ExitStack
 from urllib.parse import urlsplit
 
 LIMIT = 900000
-VERSION = '1.3.2'
+VERSION = '1.4.0'
 TEXT = {'type':'string','minLength':1}
 TAB = {'type':'integer','minimum':1}
 TAB_ARG = {'tab_id':TAB}
@@ -82,9 +83,21 @@ def image_type(head):
 
 def ensure_root():
     ROOT.mkdir(mode=0o700, exist_ok=True)
+    if WINDOWS:
+        return
     info = ROOT.lstat()
     if ROOT.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o077:
         raise RuntimeError('本机连接目录权限异常')
+
+
+def lock_file(file, blocking=True):
+    if WINDOWS:
+        import msvcrt
+        file.seek(0)
+        msvcrt.locking(file.fileno(), msvcrt.LK_LOCK if blocking else msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(file, fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB))
 
 
 def cache_file(key):
@@ -124,7 +137,7 @@ def upload(args):
         # Lock only this draft, including across separate MCP client processes.
         ledger=cache_file('upload:'+str(target['tab_id']))
         with ledger.with_suffix('.lock').open('a') as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            lock_file(lock)
             state=wire('get_render_state',{'tab_id':target['tab_id']})
             saved=load(ledger)
             for f,item in zip(files,meta):
@@ -210,13 +223,19 @@ def download(args):
     parsed=urlsplit(url)
     if parsed.scheme!='https' or parsed.netloc!='assets-hs-cdn.jianzhuxuezhang.com':
         raise ValueError('原图地址不属于建筑学长成图 CDN')
-    with tempfile.NamedTemporaryFile(dir=dest.parent,prefix='.jzxz-') as tmp:
-        result=subprocess.run(['/usr/bin/curl','-q','--fail','--silent','--show-error','--proto','=https',
-            '--max-time','90','--max-filesize',str(128*1024**2),'--output',tmp.name,'--',url],
+    curl = str(Path(os.environ['SystemRoot'])/'System32/curl.exe') if WINDOWS else '/usr/bin/curl'
+    with tempfile.TemporaryDirectory(dir=dest.parent,prefix='.jzxz-') as folder:
+        tmp = Path(folder)/'original'
+        result=subprocess.run([curl,'-q','--fail','--silent','--show-error','--proto','=https',
+            '--max-time','90','--max-filesize',str(128*1024**2),'--output',str(tmp),'--',url],
             capture_output=True,timeout=100)
         if result.returncode: raise ValueError('原图下载失败：'+result.stderr.decode(errors='replace')[:300])
-        mime=image_type(tmp.read(16))
-        os.link(tmp.name,dest)
+        with tmp.open('rb') as data:
+            mime=image_type(data.read(16))
+        if WINDOWS:
+            tmp.rename(dest)
+        else:
+            os.link(tmp,dest)
     return {'path':str(dest),'bytes':dest.stat().st_size,'mime':mime,'job_id':record['id'],'index':index,'tab_id':record['tab_id']}
 
 
@@ -251,12 +270,56 @@ class Relay(socketserver.StreamRequestHandler):
             os._exit(0)
 
 
+def windows_native():
+    import threading
+    from multiprocessing.connection import Listener
+    from queue import Queue
+    replies = Queue()
+    key = os.urandom(32)
+    address = r'\\.\pipe\jzxz-' + uuid.uuid4().hex
+
+    def serve(listener):
+        from multiprocessing import AuthenticationError
+        while True:
+            try:
+                with listener.accept() as peer:
+                    if not peer.poll(5):
+                        continue
+                    raw = peer.recv_bytes(LIMIT)
+                    request = json.loads(raw)
+                    if request['method'] not in WIRE:
+                        continue
+                    sys.stdout.buffer.write(struct.pack('<I', len(raw)) + raw)
+                    sys.stdout.buffer.flush()
+                    response = replies.get()
+                    if json.loads(response)['id'] == request['id']:
+                        peer.send_bytes(response)
+            except (EOFError, OSError, AuthenticationError, KeyError, ValueError):
+                continue
+
+    with (ROOT/'host.lock').open('a') as lock:
+        lock_file(lock, blocking=False)
+        with Listener(address, family='AF_PIPE', authkey=key) as listener:
+            save(ROOT/'pipe.json', {'address':address, 'key':key.hex()})
+            threading.Thread(target=serve, args=(listener,), daemon=True).start()
+            while True:
+                header = sys.stdin.buffer.read(4)
+                if len(header) != 4:
+                    return
+                length, = struct.unpack('<I', header)
+                if length > LIMIT:
+                    return
+                replies.put(sys.stdin.buffer.read(length))
+
+
 def native():
-    import fcntl
+    if WINDOWS:
+        ensure_root()
+        return windows_native()
     import select
     ensure_root()
     with (ROOT / 'host.lock').open('w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        lock_file(lock, blocking=False)
         Path(ADDRESS).unlink(missing_ok=True)
         with socketserver.UnixStreamServer(ADDRESS, Relay) as server:
             while True:
@@ -287,11 +350,22 @@ def call(name, args):
 def wire(name,args):
     ensure_root()
     request = {'id': uuid.uuid4().hex, 'method': name, 'args': args}
-    with socket.socket(socket.AF_UNIX) as client:
-        client.settimeout(115)
-        client.connect(ADDRESS)
-        client.sendall(encode(request) + b'\n')
-        reply = json.loads(client.makefile('rb').readline(LIMIT))
+    if WINDOWS:
+        from multiprocessing.connection import Client
+        pipe = load(ROOT/'pipe.json')
+        if not pipe:
+            raise ValueError('请先在 Edge 加载扩展并打开建筑学长操作页')
+        with Client(pipe['address'], family='AF_PIPE', authkey=bytes.fromhex(pipe['key'])) as client:
+            client.send_bytes(encode(request))
+            if not client.poll(115):
+                raise TimeoutError('等待 Edge 响应超时')
+            reply = json.loads(client.recv_bytes(LIMIT))
+    else:
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(115)
+            client.connect(ADDRESS)
+            client.sendall(encode(request) + b'\n')
+            reply = json.loads(client.makefile('rb').readline(LIMIT))
     if reply.get('error') in ('未知操作','未知工具'):
         raise ValueError('Edge 活动扩展或本机连接程序仍使用旧操作集，请重新加载建筑学长助手并重新打开渲染页。')
     if 'error' in reply:
@@ -314,12 +388,15 @@ def dispatch(message):
         try:
             result = call(message['params']['name'], message['params'].get('arguments', {}))
             return {'content':[{'type':'text','text':json.dumps(result, ensure_ascii=False)}]}
-        except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
+        except (KeyError, ValueError, OSError, EOFError, subprocess.SubprocessError) as error:
             return {'isError':True,'content':[{'type':'text','text':str(error)}]}
     raise KeyError(method)
 
 
 if __name__ == '__main__':
+    if WINDOWS:
+        sys.stdin.reconfigure(encoding='utf-8')
+        sys.stdout.reconfigure(encoding='utf-8')
     if sys.argv[1:] == ['--native']:
         native()
     else:
