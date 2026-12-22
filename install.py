@@ -79,7 +79,7 @@ def main():
         request = {'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'get_settings'}}
         try:
             result = subprocess.run([python, str(client)], input=json.dumps(request)+'\n',
-                                    encoding='utf-8', capture_output=True, check=True, timeout=15)
+                                    encoding='utf-8', capture_output=True, check=True, timeout=95)
         except subprocess.TimeoutExpired:
             sys.exit('连接超时，请在 Edge 中重新加载扩展并打开操作页')
         reply = json.loads(result.stdout)['result']
@@ -87,7 +87,7 @@ def main():
         if reply.get('isError'):
             sys.exit('连接失败，请检查 Edge 扩展并打开建筑学长操作页。'+message)
         settings = json.loads(message)
-        if settings.get('render_protocol') != 1 or settings.get('version') != json.loads((DEST/'extension/manifest.json').read_text())['version']:
+        if settings.get('render_protocol') != 2 or settings.get('version') != settings.get('server_version') or settings.get('version') != json.loads((DEST/'extension/manifest.json').read_text())['version']:
             sys.exit('运行中的扩展版本不匹配，请在 Edge 重新加载扩展。')
         print(message)
         return

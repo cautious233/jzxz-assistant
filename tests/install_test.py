@@ -27,7 +27,7 @@ class Install(unittest.TestCase):
                 subprocess.run(['/bin/sh', '-n', host['path']], check=True)
                 req = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n'
                 reply = subprocess.check_output([sys.executable, str(dest/'assistant.py')], input=req, text=True)
-                self.assertEqual(len(json.loads(reply)['result']['tools']), 10)
+                self.assertEqual(len(json.loads(reply)['result']['tools']), 13)
                 registry.write_text('{"path":"other"}')
                 with self.assertRaises(SystemExit):
                     install.main()

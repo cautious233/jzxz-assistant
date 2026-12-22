@@ -1,4 +1,5 @@
 "use strict";
+chrome.runtime.sendMessage({type:"wakeBridge"}).catch(()=>{});
 const status = document.getElementById('status');
 chrome.storage.local.get({ closeAds: true, auto2k: true }, settings => {
   if (chrome.runtime.lastError) {

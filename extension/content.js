@@ -163,7 +163,18 @@
     attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'disabled']
   });
   setInterval(schedule, 1000);
-  chrome.runtime.sendMessage?.({ type: 'wakeBridge' })?.catch(() => {});
+  function wakeBridge() {
+    try {
+      if (chrome.runtime.id) chrome.runtime.sendMessage?.({type:'wakeBridge'})?.catch(()=>{});
+    } catch { /* Extension reloaded. A new page will own the connection. */ }
+  }
+  wakeBridge();
+  const wakeOnRenderPage=()=>{
+    if (/^\/ai\/banana_modifier\/operate\/?$/.test(location.pathname)) wakeBridge();
+  };
+  window.addEventListener('pageshow',wakeOnRenderPage);
+  document.addEventListener('visibilitychange',wakeOnRenderPage);
+  setInterval(wakeOnRenderPage,15000);
   chrome.storage.local.get({ closeAds: true, auto2k: true }, saved => {
     if (chrome.runtime.lastError) return;
     settings = saved;

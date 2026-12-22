@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "建筑学长助手 · 默认2K",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "建筑学长渲染工作流 MCP、自动关闭活动弹窗与默认 2K。",
   "permissions": [
     "storage",

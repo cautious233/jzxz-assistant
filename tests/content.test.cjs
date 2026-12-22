@@ -27,14 +27,14 @@ function fixture({ disabled = false, has2k = true, path = '/ai/banana_modifier/o
   const location = { href: 'https://www.jzxz.com' + path, pathname: path.split('?')[0] };
   let onChange;
   vm.runInNewContext(source, {
-    document, location, Date: { now: () => now },
+    document, window, location, Date: { now: () => now },
     chrome: { runtime: {}, storage: {
       local: { get: (defaults, callback) => callback({ ...defaults, ...settings }) },
       onChanged: { addListener: callback => { onChange = callback; } }
     } },
     getComputedStyle: () => ({ visibility: 'visible' }),
     setTimeout: cb => { next = cb; return 1; },
-    setInterval: cb => { interval = cb; },
+    setInterval: (cb,ms) => { if(ms===1000)interval = cb; },
     MutationObserver: class { observe() {} }
   });
   const tick = () => { interval(); const cb = next; next = undefined; cb?.(); };
